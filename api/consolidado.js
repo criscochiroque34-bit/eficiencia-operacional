@@ -57,7 +57,10 @@ export default async function handler(req, res) {
         right: { style: "thin", color: { argb: "FF5A4FD6" } },
       };
     });
-    wsDetalle.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: headers.length } };
+    // El rango del autofiltro debe cubrir TODAS las filas de datos, no solo
+    // el encabezado — si no, Excel solo "ve" la fila 1 como rango filtrable
+    // y el filtro/orden se comporta de forma inconsistente.
+    wsDetalle.autoFilter = { from: { row: 1, column: 1 }, to: { row: filas.length + 1, column: headers.length } };
 
     for (let r = 2; r <= filas.length + 1; r++) {
       wsDetalle.getRow(r).eachCell({ includeEmpty: true }, (cell) => {
