@@ -853,6 +853,19 @@ hr{border:0;height:1px;background:var(--b1);margin:24px 0}
       <div><div style="font-weight:600;margin-bottom:3px;font-size:.85rem">Plantilla EO Crossdock</div><div style="font-size:.66rem;color:var(--tm);font-family:'JetBrains Mono',monospace">fecha · folios_t3 · folios_t1 · hp_t3 · hp_t1 · ht_t3 · ht_t1 · hc_t3 · hc_t1</div></div>
       <div style="display:flex;gap:6px"><button class="btn btn-s btn-sm" onclick="descargarPlantilla('csv')">⬇ CSV</button><button class="btn btn-s btn-sm" onclick="descargarPlantilla('xlsx')">⬇ Excel</button></div>
     </div>
+
+    <div style="background:var(--s3);border:1px solid var(--b1);border-radius:8px;padding:12px 14px;margin-bottom:16px">
+      <div style="font-weight:600;margin-bottom:3px;font-size:.85rem">Descargar datos ingresados</div>
+      <div style="font-size:.66rem;color:var(--tm);margin-bottom:10px">Filtra por rango de fechas y descarga los días que ya están guardados. Déjalo vacío para traer todo.</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+        <div><label style="display:block;font-size:.55rem;text-transform:uppercase;letter-spacing:.1em;color:var(--ts);margin-bottom:4px">Desde</label><input type="date" id="desc-datos-desde" style="background:var(--s2);border:1px solid var(--b1);border-radius:6px;padding:7px 11px;color:var(--tx);font-family:'JetBrains Mono',monospace;font-size:.8rem;color-scheme:dark"></div>
+        <div><label style="display:block;font-size:.55rem;text-transform:uppercase;letter-spacing:.1em;color:var(--ts);margin-bottom:4px">Hasta</label><input type="date" id="desc-datos-hasta" style="background:var(--s2);border:1px solid var(--b1);border-radius:6px;padding:7px 11px;color:var(--tx);font-family:'JetBrains Mono',monospace;font-size:.8rem;color-scheme:dark"></div>
+        <button class="btn btn-s btn-sm" id="btn-desc-datos-csv" onclick="descargarDatosIngresados('csv')">⬇ CSV</button>
+        <button class="btn btn-s btn-sm" id="btn-desc-datos-xlsx" onclick="descargarDatosIngresados('xlsx')">⬇ Excel</button>
+      </div>
+      <div id="desc-datos-msg" style="font-size:.66rem;color:var(--ts);margin-top:8px"></div>
+    </div>
+
     <div id="drop-zone" style="border:2px dashed var(--b2);border-radius:12px;padding:36px 20px;text-align:center;cursor:pointer;transition:all .2s;margin-bottom:14px" ondragover="event.preventDefault();this.style.borderColor='var(--t1)'" ondragleave="this.style.borderColor='var(--b2)'" ondrop="onDrop(event)" onclick="document.getElementById('file-input').click()">
       <div style="font-size:2.2rem;margin-bottom:10px">📂</div>
       <div style="font-family:'Syne',sans-serif;font-weight:600;font-size:.95rem;margin-bottom:5px">Arrastra tu archivo aquí</div>
@@ -3015,6 +3028,31 @@ function descargarPlantilla(tipo){
     a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
     a.download='Plantilla_EO_Crossdock.csv';a.click();
   }
+}
+function descargarDatosIngresados(tipo){
+  const desde=$('desc-datos-desde').value,hasta=$('desc-datos-hasta').value;
+  let datos=[...S.dias];
+  if(desde)datos=datos.filter(d=>d.fecha>=desde);
+  if(hasta)datos=datos.filter(d=>d.fecha<=hasta);
+  datos.sort((a,b)=>a.fecha.localeCompare(b.fecha));
+  const msg=$('desc-datos-msg');
+  if(!datos.length){msg.style.color='var(--red)';msg.textContent='No hay datos en ese rango.';return;}
+  const headers=['Fecha','Tipo de día','Fuente','Folios T3','Folios T1','HH Planilla T3','HH Planilla T1','HH Terceros T3','HH Terceros T1','HH Capacitación T3','HH Capacitación T1','MLA T3','MLA T1','Ingresado por','Última edición'];
+  const filas=datos.map(d=>[d.fecha,d.tipo_dia||'',d.fuente||'',d.folios_t3||0,d.folios_t1||0,d.hp_t3||0,d.hp_t1||0,d.ht_t3||0,d.ht_t1||0,d.hc_t3||0,d.hc_t1||0,d.mla_t3||0,d.mla_t1||0,d.creado_por||'',d.actualizado_por||'']);
+  const nombreArchivo=`Datos ingresados ${desde||'inicio'}_${hasta||'hoy'}`;
+  if(tipo==='xlsx'&&typeof XLSX!=='undefined'){
+    const ws=XLSX.utils.aoa_to_sheet([headers,...filas]);
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,ws,'Datos');
+    XLSX.writeFile(wb,nombreArchivo+'.xlsx');
+  }else{
+    const csv=[headers,...filas].map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'}));
+    a.download=nombreArchivo+'.csv';a.click();
+  }
+  msg.style.color='var(--ok)';msg.textContent=`${datos.length} días descargados ✓`;
+  toast(`${datos.length} días descargados ✓`);
 }
 function normHeader(h){return String(h||'').trim().toLowerCase().replace(/[\s.]+/g,'_').replace(/[^a-z0-9_]/g,'');}
 function parseNum(v){
